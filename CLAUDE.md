@@ -14,7 +14,9 @@ Kur'an ezber takibi ve günlük zikir sayacı. Kullanıcı Türkçe konuşur, te
 - `npm run dev` / `npm run build` / `npx tsc -b`
 - `npm run build:data`: `public/data`'yı Quran.com API v4'ten yeniden üretir
 - `npm run build:artifact -- <klasör>`: claude.ai sayfası paketi. Yayın: https://claude.ai/artifact/2yPvLbbcsHAv5s1e3nMEca (başka oturumdan güncellerken önce Artifact `read`, sonra `url` ile yayınla; capabilities: db, user, downloads)
-- Cloudflare Pages: build `npm run build`, çıktı `dist`, Functions `functions/api/`, D1 bağlantısı `DB`, gizli değişken `EZBER_SIFRE` (bkz. `KURULUM.md`)
+- Ana dal `main`.
+- Yayın A, Cloudflare Pages: build `npm run build`, çıktı `dist`, Functions `functions/api/`, D1 bağlantısı `DB`, gizli değişken `EZBER_SIFRE` (bkz. `KURULUM.md`)
+- Yayın B, Hetzner + Caddy (`manzlytics.com`): `deploy/SERVER.md`, `deploy/deploy.sh`. Statik; `/api` yok, senkron için sunucu tarafı yapılacak.
 
 ## Kod
 - Vite + React 19 + TypeScript + Tailwind v4, lucide-react. Yönlendirme hash ile: `#sayfa-N`, `#kuran`, `#zikir`, `#kelimeler`.

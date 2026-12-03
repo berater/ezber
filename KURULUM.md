@@ -1,5 +1,7 @@
 # Ezber'i Cloudflare'de yayınlama
 
+> Diğer seçenek: kendi sunucunda (Hetzner + Caddy) yayınlamak için `deploy/SERVER.md`. O yolda bulut senkronu henüz yok.
+
 Sonuç: `https://ezber-xxx.pages.dev` gibi kendi adresin olur. Telefona uygulama gibi kurulur, internetsiz açılır, ilerlemen bir şifreyle buluta kaydedilir. Hepsi ücretsiz.
 
 ## 1. Siteyi GitHub'dan yayınla
@@ -7,7 +9,7 @@ Sonuç: `https://ezber-xxx.pages.dev` gibi kendi adresin olur. Telefona uygulama
 2. Sol menüden **Workers & Pages** → **Create application** → **Pages** → **Connect to Git**.
 3. GitHub'ı bağla ve **berater/ezber** deposunu seç.
 4. Ayarlar:
-   - **Production branch:** `ccr-81c24f03-tusj1l` (kod şimdilik bu dalda)
+   - **Production branch:** `main`
    - **Framework preset:** None
    - **Build command:** `npm run build`
    - **Build output directory:** `dist`

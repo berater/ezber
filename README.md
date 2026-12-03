@@ -10,7 +10,9 @@ Kur'an ezber takibi ve günlük zikir sayacı. Telefon öncelikli, açık/koyu t
 
 ## Yayınlama
 
-Cloudflare Pages + D1 kurulumu için: [KURULUM.md](KURULUM.md)
+- Cloudflare Pages + D1 (bulut senkronu ile): [KURULUM.md](KURULUM.md)
+- Kendi sunucu (Hetzner + Caddy): [deploy/SERVER.md](deploy/SERVER.md)
+- Proje notları ve yol haritası: [docs/NOTLAR.md](docs/NOTLAR.md)
 
 ## Geliştirme
 

@@ -1,6 +1,6 @@
 # Ezber: proje notları
 
-Son güncelleme: 3 Aralık 2026. Bu dosya projenin bütün kararlarını, bulgularını ve yapılacaklarını tutar. Yeni bir oturumda buradan devam edilir.
+Son güncelleme: 3 Aralık 2026 (main birleştirmesi sonrası). Bu dosya projenin bütün kararlarını, bulgularını ve yapılacaklarını tutar. Yeni bir oturumda buradan devam edilir.
 
 ---
 
@@ -25,7 +25,7 @@ Kullanıcı Kur'an'ı bazen ayet ayet, bazen sayfa sayfa ezberliyor. İstekleri:
 | Kıraat sesi | **İstemiyor** |
 | Toplu ezber girişi ("30. cüz tamam" gibi) | **İstemiyor**, ayet/sayfa bazında işaretleyecek |
 | Zikirler | Listeyi sonra verecek; **sürekli eklemeler olabilir**, düzenlenebilir alan istendi |
-| Barındırma | Firebase / Cloudflare konusunda kararı bana bıraktı → **Cloudflare** seçildi |
+| Barındırma | Önce Cloudflare Pages hazırlandı. Paralel bir oturumda **kendi Hetzner sunucusu + `manzlytics.com`** (Caddy, Cloudflare yalnız DNS) yolu da hazırlandı; bkz. `deploy/SERVER.md`. Hangisinin kullanılacağı kullanıcıda. |
 
 ---
 
@@ -62,8 +62,9 @@ Kullanıcı Kur'an'ı bazen ayet ayet, bazen sayfa sayfa ezberliyor. İstekleri:
   - Sadece kullanıcıya açık. İlerleme kullanıcının claude.ai hesabına kaydediliyor (`db` capability, `data/users/<id>/`).
   - Hayrat görünümü burada yok (dış görsel engeli).
   - Güncellemek için `npm run build:artifact -- <klasör>`, ardından Artifact aracıyla bu URL'e yayınlanır. Başka oturumdan güncellerken önce `read` ile okunmalı, sonra `url` verilerek yayınlanmalı.
-- **GitHub:** `berater/ezber`, dal `ccr-81c24f03-tusj1l`. `main` boş, kullanıcı izin verirse oraya da gönderilecek.
-- **Cloudflare:** kod hazır ve yerelde test edildi. **Panel kurulumu kullanıcıda, henüz yapılmadı.** Adımlar `KURULUM.md` dosyasında.
+- **GitHub:** `berater/ezber`, ana dal **`main`**. İki oturumun işi burada birleştirildi: `ccr-81c24f03-tusj1l` (uygulama, Cloudflare, notlar) ve `ccr-81db235b-qbvv7x` (Hetzner dağıtımı). PWA çakışmasında birinci oturumun sürümü tutuldu, çünkü veriyi ve Hayrat görüntülerini de önbelleğe alıyor ve `/api` isteklerini atlıyor. İkinci oturumun kullanılmayan simgeleri (`public/icon-*.png`) alınmadı.
+- **Yayın yolu A, Cloudflare Pages:** kod hazır ve yerelde test edildi, şifreli bulut senkronu bu yolda var. **Panel kurulumu kullanıcıda.** Adımlar `KURULUM.md` dosyasında, production branch `main`.
+- **Yayın yolu B, Hetzner + Caddy (`manzlytics.com`):** `deploy/SERVER.md`, `deploy/deploy.sh` (`main`'i çeker, derler, atomik yayın), `deploy/Caddyfile`. Önce eski Manzlytics'i kaldıran `deploy/remove-manzlytics.sh` var; varsayılan olarak sadece plan yazar, `--apply` ile uygular. **Bu yolda `functions/api` çalışmaz:** uygulama "bu cihazda" kaydına düşer, cihazlar arası senkron yok (yapılacaklar 3).
 
 ### Uygulamanın özellikleri
 - **Ana sayfa:** kelime ağırlıklı ezber yüzdesi, cüz bazında 30 parçalı çubuk, ayet/kelime/tam sayfa/tam cüz sayıları, çalışılan ve tekrar bekleyen sayılar, kaldığın yer, bugünün zikir özeti ve seri, **604 sayfalık Mushaf haritası** (satır = cüz, kare = sayfa, dokununca sayfa açılır), tekrar bekleyen sayfalar, sure ilerlemeleri (ilk 6, "tümünü göster").
@@ -95,9 +96,9 @@ Kullanıcı Kur'an'ı bazen ayet ayet, bazen sayfa sayfa ezberliyor. İstekleri:
 
 ## 4. Yapılacaklar (öncelik sırasıyla)
 
-1. **Kullanıcı:** Cloudflare kurulumu (`KURULUM.md`). Panelde farklılık çıkarsa ekran görüntüsüyle birlikte bakılacak.
+1. **Kullanıcı:** yayın yolunu seçip kurmak. Cloudflare Pages için `KURULUM.md`, Hetzner için `deploy/SERVER.md`.
 2. **Kullanıcı:** zikir listesini verecek. Kendisi uygulamadan da ekleyebilir.
-3. **`main` dalı:** kullanıcı izin verirse kodu `main`'e gönder, Cloudflare'de production branch'i `main` yap.
+3. **Hetzner seçilirse senkron:** `/api/status` ve `/api/sync` için sunucu tarafı gerekir. Seçenekler: küçük bir Node/Bun servisi + SQLite, Caddy'de `reverse_proxy /api/*`, aynı sözleşme (Bearer şifre, `{docs}` / `{set, del}`). Ya da sadece `/api/*` için Cloudflare Worker + D1.
 4. **Kelime çekimleri (morfoloji):** Quranic Arabic Corpus (lisansını kontrol et) ile kök, vezin, isim/fiil/harf, mazi/muzari/emir, şahıs, sayı, i'rab. Terimleri Türkçeleştir (fiil, isim, harf, mazi, muzari, merfû, mansûb, mecrûr…). Kelime kartına ekle. "Bu kök Kur'an'da kaç kez geçiyor" ve geçtiği ayetler. "En sık geçen kelimelerden başla" öğrenme yolu.
 5. **Tekrar planlayıcı:** ezberlenen sayfalar için aralıklı tekrar önerisi ("bugün şu sayfaları tekrar et"), tekrar geçmişi.
 6. **"Kendi Mushafını yükle" (PDF):** pdf.js ile sadece cihazda, kalibrasyon ("PDF'in x. sayfası = Mushaf 1. sayfa"). Hayrat görüntüsünün temiz alternatifi.
@@ -132,4 +133,5 @@ Dosya haritası:
 - `src/lib/store.ts`: durum ve kalıcılık; `src/lib/progress.ts`: yüzde, seri, takvim hesapları
 - `src/screens/`: `Home`, `Reader`, `Zikir`, `Words`, `Settings`; `src/components/`: `ui.tsx`, `SyncLogin.tsx`
 - `functions/api/`: Cloudflare senkron servisi
+- `deploy/`: Hetzner + Caddy dağıtımı (diğer oturumdan)
 - Tasarım: açık zemin `#fbfbf6`, zümrüt `#0b7a53` (ezber), mavi (çalışılıyor), turuncu (tekrar), Hayrat kırmızısı lafz, Mushaf kâğıdı `#f5f9e8`; fontlar Outfit + Inter + Amiri Quran; koyu tema var.
