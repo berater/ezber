@@ -4,7 +4,7 @@
 # Çıktıda şifre/token olmaması için ortam değişkenleri ve dosya içerikleri yazılmaz; yalnız adlar.
 sec() { echo; echo "=== $* ==="; }
 sec "sistem";            . /etc/os-release; echo "$PRETTY_NAME"; uname -m; uptime -p
-sec "disk";              df -h / /var 2>/dev/null; echo; du -xsh /var/lib/* /opt/* /home/* /root /srv/* 2>/dev/null | sort -rh | head -15
+sec "disk";              df -h / | tail -1; echo; timeout 90 du -xsh /var/lib/docker /var/lib/clickhouse /var/lib/manzlytics /opt/* /home/* /root /srv/* 2>/dev/null | sort -rh | head -15
 sec "bellek";            free -h | head -2
 sec "açık portlar";      ss -tulnH 2>/dev/null | awk '{print $1, $5}' | sort -u
 sec "çalışan servisler"; systemctl list-units --type=service --state=running --no-legend | awk '{print $1}'
