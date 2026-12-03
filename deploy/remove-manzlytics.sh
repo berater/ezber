@@ -9,7 +9,7 @@ run() { if $APPLY; then echo "[uygula] $*"; "$@" || echo "  (atlandı/hata: $?)"
 
 echo "== bulunanlar =="
 systemctl list-units --all --no-legend 'manzlytics*' 2>/dev/null
-docker ps -a --format '{{.Names}} {{.Image}}' 2>/dev/null | grep -i -E 'manzlytics|clickhouse'
+docker ps -a --format '{{.Names}} {{.Image}}' 2>/dev/null | grep -i 'manzlytics'
 ls -d /etc/manzlytics /var/lib/manzlytics /var/log/manzlytics /home/manzlytics /root/manzlytics /opt/manzlytics 2>/dev/null
 id manzlytics 2>/dev/null
 echo "== yerel kopyada gönderilmemiş iş var mı? =="
@@ -26,10 +26,10 @@ run rm -f /etc/systemd/system/manzlytics-*.service /etc/systemd/system/manzlytic
 run systemctl daemon-reload
 
 # ClickHouse konteynerleri ve manzlytics'e ait birimler
-for c in $(docker ps -a --format '{{.Names}}' 2>/dev/null | grep -i -E 'manzlytics|clickhouse'); do
+for c in $(docker ps -a --format '{{.Names}}' 2>/dev/null | grep -i 'manzlytics'); do
   run docker rm -f "$c"
 done
-for v in $(docker volume ls -q 2>/dev/null | grep -i -E 'manzlytics|clickhouse'); do
+for v in $(docker volume ls -q 2>/dev/null | grep -i 'manzlytics'); do
   run docker volume rm "$v"
 done
 
