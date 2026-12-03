@@ -1,0 +1,152 @@
+/* VOICE everyday: a calm study companion for hifz, opened many times a day on a phone
+   IDEA the Hayrat mushaf itself: pale green-cream paper, crimson lafz, olive ayah rosettes
+   PICTURE the 604-page mushaf map, one row per cüz, filling as pages are memorised
+   COLOUR warm white ground, deep ink, emerald for memorised, sky for learning, orange for review, crimson lafz
+   TYPE Outfit display + Inter text, Amiri Quran for the Arabic
+   LAYOUT phone: stacked cards and a bottom tab bar; laptop: progress left, map right, top nav */
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --bg: #fbfbf6;
+  --surface: #ffffff;
+  --surface-2: #f3f4ee;
+  --ink: #14201a;
+  --muted: #5b675f;
+  --line: #e4e7dd;
+  --paper: #f5f9e8;
+  --paper-line: #e3ebcc;
+  --brand: #0b7a53;
+  --brand-ink: #ffffff;
+  --brand-soft: #e1f2e9;
+  --learn: #2f7fc1;
+  --learn-soft: #e3eef8;
+  --review: #e0701b;
+  --review-soft: #fcecdd;
+  --lafz: #d0175a;
+  --rosette: #8c8a1e;
+  --cell: #eceee6;
+  --shadow: 0 1px 2px rgb(20 32 26 / 0.06), 0 4px 16px rgb(20 32 26 / 0.05);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0e1411;
+    --surface: #151d19;
+    --surface-2: #1b2520;
+    --ink: #e7eee9;
+    --muted: #9aa9a0;
+    --line: #26322c;
+    --paper: #18201a;
+    --paper-line: #2a3427;
+    --brand: #37c48f;
+    --brand-ink: #062116;
+    --brand-soft: #16362a;
+    --learn: #6fb0ea;
+    --learn-soft: #172a3b;
+    --review: #f59a52;
+    --review-soft: #3a2616;
+    --lafz: #ff5c93;
+    --rosette: #c4c25a;
+    --cell: #212b26;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1411;
+  --surface: #151d19;
+  --surface-2: #1b2520;
+  --ink: #e7eee9;
+  --muted: #9aa9a0;
+  --line: #26322c;
+  --paper: #18201a;
+  --paper-line: #2a3427;
+  --brand: #37c48f;
+  --brand-ink: #062116;
+  --brand-soft: #16362a;
+  --learn: #6fb0ea;
+  --learn-soft: #172a3b;
+  --review: #f59a52;
+  --review-soft: #3a2616;
+  --lafz: #ff5c93;
+  --rosette: #c4c25a;
+  --cell: #212b26;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-paper: var(--paper);
+  --color-paper-line: var(--paper-line);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-learn: var(--learn);
+  --color-learn-soft: var(--learn-soft);
+  --color-review: var(--review);
+  --color-review-soft: var(--review-soft);
+  --color-lafz: var(--lafz);
+  --color-rosette: var(--rosette);
+  --color-cell: var(--cell);
+  --font-display: "Outfit", system-ui, sans-serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-quran: "Amiri Quran", "Amiri", "Scheherazade New", serif;
+}
+
+* { box-sizing: border-box; min-width: 0; }
+html, body { background: var(--bg); color: var(--ink); }
+body {
+  margin: 0;
+  font: 16px/1.55 var(--font-sans);
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+button { cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.gutter {
+  padding-left: max(5vw, 16px, env(safe-area-inset-left, 0px));
+  padding-right: max(5vw, 16px, env(safe-area-inset-right, 0px));
+}
+@media (min-width: 1100px) {
+  .gutter { padding-left: max(calc((100vw - 1100px) / 2), 16px); padding-right: max(calc((100vw - 1100px) / 2), 16px); }
+}
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); }
+.tnum { font-variant-numeric: tabular-nums; }
+
+.quran { font-family: var(--font-quran); direction: rtl; line-height: 2.25; }
+.ayah-num {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.55em; height: 1.55em; margin-inline: 0.18em;
+  border-radius: 999px; border: 2px solid var(--rosette);
+  color: var(--ink); font-family: var(--font-sans); font-size: 0.48em; font-weight: 600;
+  vertical-align: 0.35em; line-height: 1;
+}
+.verse { border-radius: 10px; padding: 0.05em 0.1em; transition: background-color 0.15s; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.ayah-num[data-s="1"] { background: var(--learn); border-color: var(--learn); color: var(--surface); }
+.ayah-num[data-s="2"] { background: var(--brand); border-color: var(--brand); color: var(--surface); }
+.ayah-num[data-s="3"] { background: var(--review); border-color: var(--review); color: var(--surface); }
+.verse:hover { background: color-mix(in oklab, var(--brand) 8%, transparent); }
+.verse.hidden-text { filter: blur(7px); opacity: 0.55; }
+.lafz { color: var(--lafz); }
+
+.sheet-backdrop { animation: fade 0.18s ease-out; }
+.sheet { animation: rise 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { transform: translateY(24px); opacity: 0; } }
+@keyframes pop { 0% { transform: scale(1); } 40% { transform: scale(1.06); } 100% { transform: scale(1); } }
+.pop { animation: pop 0.18s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .sheet-backdrop, .pop { animation: none; }
+}
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
