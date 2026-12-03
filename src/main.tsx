@@ -8,3 +8,11 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+
+// Kendi adresinde (Cloudflare vb.) çalışırken: internetsiz kullanım ve ana ekrana ekleme
+if (import.meta.env.PROD && !window.claude && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.storage?.persist?.().catch(() => {});
+  });
+}

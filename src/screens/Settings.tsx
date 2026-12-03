@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
-import { exportJson, importJson, todayKey, updateSettings, useStore, useSyncMode } from '../lib/store';
+import { exportJson, importJson, isServerSyncAvailable, logout, todayKey, updateSettings, useStore, useSyncMode } from '../lib/store';
+import SyncLogin from '../components/SyncLogin';
 import { Segmented, Sheet } from '../components/ui';
 
 async function downloadBackup(): Promise<string> {
@@ -61,11 +62,23 @@ export default function SettingsSheet({ open, onClose }: { open: boolean; onClos
         <p className="font-display text-lg font-semibold">Kayıt ve yedek</p>
         <p className="mt-1 text-sm text-muted">
           {sync === 'cloud'
-            ? 'İlerlemen hesabına kaydediliyor. Aynı linki telefonda ve bilgisayarda açtığında kaldığın yerden devam edersin.'
+            ? 'İlerlemen buluta kaydediliyor. Telefonda ve bilgisayarda kaldığın yerden devam edersin.'
             : sync === 'cloud-offline'
-              ? 'Şu an bağlantı yok. Değişiklikler bu cihazda tutuluyor, bağlantı gelince hesabına kaydedilecek.'
-              : 'İlerlemen bu cihazdaki tarayıcıda saklanıyor. Tarayıcı verisi silinirse kaybolmaması için ara sıra yedek al.'}
+              ? 'Şu an bağlantı yok. Değişiklikler bu cihazda tutuluyor, bağlantı gelince buluta kaydedilecek.'
+              : sync === 'needs-login'
+                ? 'Senkron şifreni girersen ilerlemen buluta kaydedilir. Girmezsen bu cihazda saklanır.'
+                : 'İlerlemen bu cihazdaki tarayıcıda saklanıyor. Tarayıcı verisi silinirse kaybolmaması için ara sıra yedek al.'}
         </p>
+        {sync === 'needs-login' && (
+          <div className="mt-3">
+            <SyncLogin compact />
+          </div>
+        )}
+        {isServerSyncAvailable() && sync === 'cloud' && (
+          <button onClick={logout} className="mt-2 text-sm font-semibold text-muted underline underline-offset-4">
+            Bu cihazda senkrondan çık
+          </button>
+        )}
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button
             onClick={() => downloadBackup().then(setMsg, () => setMsg('Yedek indirilemedi.'))}

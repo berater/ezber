@@ -8,6 +8,10 @@ Kur'an ezber takibi ve günlük zikir sayacı. Telefon öncelikli, açık/koyu t
 - **Zikir:** istendiği zaman eklenip düzenlenen/arşivlenen zikirler, tesbih sayacı, seri ve 15 haftalık takvim
 - **Kelimeler:** kelime defteri ve kartlarla çalışma
 
+## Yayınlama
+
+Cloudflare Pages + D1 kurulumu için: [KURULUM.md](KURULUM.md)
+
 ## Geliştirme
 
 ```bash

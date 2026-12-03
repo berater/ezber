@@ -43,7 +43,7 @@ export interface State {
   settings: Settings;
 }
 
-export type SyncMode = 'loading' | 'cloud' | 'local' | 'cloud-offline';
+export type SyncMode = 'loading' | 'cloud' | 'local' | 'cloud-offline' | 'needs-login';
 
 const LS_KEY = 'ezber-state-v1';
 
@@ -148,14 +148,71 @@ function fromDocs(docs: Record<string, Record<string, any>>): State {
   return s;
 }
 
-let cloud: { col: any } | null = null;
+/** Bulut deposu: claude.ai db'si ya da Cloudflare üzerindeki /api/sync */
+interface Remote {
+  kind: 'claude' | 'server';
+  getAll(): Promise<Record<string, Record<string, unknown>>>;
+  write(set: Record<string, Record<string, unknown>>, del: string[]): Promise<void>;
+}
+
+class AuthError extends Error {}
+class NetError extends Error {
+  code = 'unavailable';
+}
+
+function claudeRemote(col: any): Remote {
+  return {
+    kind: 'claude',
+    async getAll() {
+      const snap = await col.get();
+      const docs: Record<string, Record<string, unknown>> = {};
+      for (const d of snap.docs) if (d.exists) docs[d.id] = d.data();
+      return docs;
+    },
+    async write(set, del) {
+      for (const [id, body] of Object.entries(set)) await col.doc(id).set(body);
+      for (const id of del) await col.doc(id).delete();
+    },
+  };
+}
+
+const SYNC_KEY = 'ezber-sync-key';
+
+function serverRemote(password: string): Remote {
+  const call = async (init?: RequestInit) => {
+    let res: Response;
+    try {
+      res = await fetch('api/sync', {
+        ...init,
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + password },
+        cache: 'no-store',
+      });
+    } catch {
+      throw new NetError('bağlantı yok');
+    }
+    if (res.status === 401) throw new AuthError('Şifre yanlış.');
+    if (!res.ok) throw new NetError('sunucu ' + res.status);
+    return res.json();
+  };
+  return {
+    kind: 'server',
+    async getAll() {
+      return (await call()).docs ?? {};
+    },
+    async write(set, del) {
+      await call({ method: 'PUT', body: JSON.stringify({ set, del }) });
+    },
+  };
+}
+
+let remote: Remote | null = null;
 /** buluta en son yazılan (veya buluttan okunan) doküman içerikleri */
 const saved = new Map<string, string>();
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 let flushing = false;
 let dirty = false;
 
-function scheduleFlush(delay = 700) {
+function scheduleFlush(delay = 900) {
   dirty = true;
   if (flushTimer) clearTimeout(flushTimer);
   flushTimer = setTimeout(flush, delay);
@@ -164,32 +221,39 @@ function scheduleFlush(delay = 700) {
 async function flush() {
   flushTimer = null;
   writeLocal();
-  if (!cloud) {
+  if (!remote) {
     dirty = false;
     return;
   }
   if (flushing) {
-    scheduleFlush(400);
+    scheduleFlush(500);
     return;
   }
   flushing = true;
   dirty = false;
   try {
     const docs = toDocs(state);
-    const ids = new Set([...Object.keys(docs), ...saved.keys()]);
-    for (const id of ids) {
-      const body = docs[id];
-      const json = body ? JSON.stringify(body) : '';
-      if (saved.get(id) === json) continue;
-      if (body) await cloud.col.doc(id).set(body);
-      else await cloud.col.doc(id).delete();
-      if (json) saved.set(id, json);
-      else saved.delete(id);
+    const set: Record<string, Record<string, unknown>> = {};
+    const del: string[] = [];
+    const json: Record<string, string> = {};
+    for (const [id, body] of Object.entries(docs)) {
+      json[id] = JSON.stringify(body);
+      if (saved.get(id) !== json[id]) set[id] = body;
     }
+    for (const id of saved.keys()) if (!docs[id]) del.push(id);
+    if (Object.keys(set).length || del.length) {
+      flag(true);
+      await remote.write(set, del);
+      for (const id of Object.keys(set)) saved.set(id, json[id]);
+      for (const id of del) saved.delete(id);
+    }
+    if (!dirty) flag(false);
     if (syncMode === 'cloud-offline') setMode('cloud');
   } catch (e: any) {
     console.warn('kayıt hatası', e);
-    if (e?.code === 'unavailable' || e?.code === 'resource_exhausted') {
+    if (e instanceof AuthError) {
+      logout();
+    } else if (e?.code === 'unavailable' || e?.code === 'resource_exhausted') {
       setMode('cloud-offline');
       flushing = false;
       scheduleFlush(5000);
@@ -205,26 +269,149 @@ function setMode(m: SyncMode) {
   emit();
 }
 
-async function pullCloud(): Promise<boolean> {
-  if (!cloud) return false;
-  const snap = await cloud.col.get();
-  const docs: Record<string, Record<string, unknown>> = {};
-  for (const d of snap.docs) if (d.exists) docs[d.id] = d.data();
+function hasData(s: State) {
+  return Object.keys(s.hifz).length > 0 || s.zikirs.length > 0 || s.words.length > 0 || Object.keys(s.zlog).length > 0;
+}
+
+/** İki durumu birleştirir: çakışmada `a` kazanır, zikir sayılarında büyük olan alınır. */
+function merge(a: State, b: State): State {
+  const byId = <T extends { id: string }>(x: T[], y: T[]) => [...x, ...y.filter((i) => !x.some((j) => j.id === i.id))];
+  const zlog: State['zlog'] = { ...b.zlog };
+  for (const [day, log] of Object.entries(a.zlog)) {
+    const merged = { ...(zlog[day] ?? {}) };
+    for (const [id, v] of Object.entries(log)) if (!merged[id] || merged[id][0] < v[0]) merged[id] = v;
+    zlog[day] = merged;
+  }
+  return { hifz: { ...b.hifz, ...a.hifz }, zikirs: byId(a.zikirs, b.zikirs), words: byId(a.words, b.words), zlog, settings: a.settings };
+}
+
+const UNSYNCED = 'ezber-unsynced';
+const flag = (on: boolean) => {
+  try {
+    if (on) localStorage.setItem(UNSYNCED, '1');
+    else localStorage.removeItem(UNSYNCED);
+  } catch {
+    /* depolama kapalı */
+  }
+};
+const hasUnsynced = () => {
+  try {
+    return localStorage.getItem(UNSYNCED) === '1';
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Uzak depoya bağlanır. Uzakta veri yoksa yereldekini taşır.
+ * Uzakta veri varsa: bu cihazda kaydedilememiş değişiklik varsa yerel kazanır,
+ * ilk girişte ikisi birleşir, aksi halde uzaktaki geçerlidir.
+ */
+async function connect(r: Remote, firstLogin = false) {
+  const docs = await r.getAll();
+  remote = r;
   saved.clear();
   for (const [id, body] of Object.entries(docs)) saved.set(id, JSON.stringify(body));
-  if (snap.docs.length === 0) return false;
-  state = fromDocs(docs);
-  writeLocal();
-  emit();
-  return true;
+  const local = state;
+  if (Object.keys(docs).length) {
+    const fromRemote = fromDocs(docs);
+    if (hasData(local) && hasUnsynced()) state = merge(local, fromRemote);
+    else if (hasData(local) && firstLogin) state = merge(fromRemote, local);
+    else state = fromRemote;
+    writeLocal();
+    emit();
+  }
+  setMode('cloud');
+  scheduleFlush(50);
 }
+
+async function pullRemote() {
+  if (!remote || dirty || flushing) return;
+  const docs = await remote.getAll();
+  if (dirty || flushing) return;
+  saved.clear();
+  for (const [id, body] of Object.entries(docs)) saved.set(id, JSON.stringify(body));
+  if (Object.keys(docs).length) {
+    state = fromDocs(docs);
+    writeLocal();
+    emit();
+  }
+}
+
+let visibilityHooked = false;
+function hookVisibility() {
+  if (visibilityHooked) return;
+  visibilityHooked = true;
+  // başka cihazda yapılan değişiklikleri sekmeye dönünce al
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') pullRemote().catch(() => {});
+  });
+}
+
+/** Sunucuda (Cloudflare) senkron açık mı? */
+let serverEnabled = false;
+export const isServerSyncAvailable = () => serverEnabled;
 
 export async function initPersistence() {
   const claude = window.claude;
-  if (!claude?.use) {
+  if (claude?.use) {
+    await initClaude(claude);
+    return;
+  }
+  try {
+    const res = await fetch('api/status', { cache: 'no-store' });
+    const info = res.ok && (res.headers.get('content-type') || '').includes('json') ? await res.json() : null;
+    serverEnabled = !!info?.enabled;
+  } catch {
+    serverEnabled = false;
+  }
+  if (!serverEnabled) {
     setMode('local');
     return;
   }
+  let password: string | null = null;
+  try {
+    password = localStorage.getItem(SYNC_KEY);
+  } catch {
+    /* depolama kapalı */
+  }
+  if (!password) {
+    setMode('needs-login');
+    return;
+  }
+  try {
+    await connect(serverRemote(password));
+    hookVisibility();
+  } catch (e) {
+    if (e instanceof AuthError) logout();
+    else setMode('cloud-offline');
+  }
+}
+
+/** Cloudflare senkron şifresiyle giriş yapar */
+export async function login(password: string) {
+  const r = serverRemote(password.trim());
+  await connect(r, true); // yanlış şifrede AuthError fırlatır
+  try {
+    localStorage.setItem(SYNC_KEY, password.trim());
+  } catch {
+    /* depolama kapalı */
+  }
+  hookVisibility();
+}
+
+export function logout() {
+  remote = null;
+  saved.clear();
+  try {
+    localStorage.removeItem(SYNC_KEY);
+  } catch {
+    /* depolama kapalı */
+  }
+  setMode(serverEnabled ? 'needs-login' : 'local');
+}
+
+async function initClaude(claude: NonNullable<Window['claude']>) {
   const timeout = new Promise<null>((r) => setTimeout(() => r(null), 12000));
   try {
     const [db, user] = (await Promise.race([
@@ -236,29 +423,13 @@ export async function initPersistence() {
       setMode('local');
       return;
     }
-    cloud = { col: db.collection('data/users/' + uid) };
-    const had = await Promise.race([pullCloud(), timeout.then(() => 'timeout' as const)]);
-    if (had === 'timeout') {
-      setMode('cloud-offline');
-      return;
-    }
-    setMode('cloud');
-    // bulutta veri yoksa ve bu cihazda varsa: buluta taşı
-    if (!had) {
-      const local = readLocal();
-      if (local && (Object.keys(local.hifz).length || local.zikirs.length || local.words.length)) {
-        state = local;
-        emit();
-      }
-      scheduleFlush(50);
-    }
-    // başka cihazda yapılan değişiklikleri sekmeye dönünce al
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && !dirty && !flushing) pullCloud().catch(() => {});
-    });
+    const r = claudeRemote(db.collection('data/users/' + uid));
+    const done = await Promise.race([connect(r).then(() => 'ok' as const), timeout.then(() => 'timeout' as const)]);
+    if (done === 'timeout') setMode('cloud-offline');
+    hookVisibility();
   } catch (e) {
     console.warn('bulut kullanılamıyor', e);
-    cloud = null;
+    remote = null;
     setMode('local');
   }
 }

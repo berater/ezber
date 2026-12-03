@@ -6,6 +6,7 @@ import { computeProgress, dayCompletion, pct, streak } from '../lib/progress';
 import { todayKey, useStore, useSyncMode } from '../lib/store';
 import { Ring } from '../components/ui';
 import SettingsSheet from './Settings';
+import SyncLogin from '../components/SyncLogin';
 
 const fmt = (n: number) => n.toLocaleString('tr-TR');
 
@@ -49,13 +50,19 @@ export default function Home({ meta }: { meta: QuranMeta }) {
             title={sync === 'cloud' ? 'Hesabına kaydediliyor' : sync === 'local' ? 'Bu cihazda saklanıyor' : ''}
           >
             {sync === 'cloud' ? <Cloud size={14} /> : sync === 'cloud-offline' ? <CloudOff size={14} /> : <Smartphone size={14} />}
-            {sync === 'cloud' ? 'Kaydediliyor' : sync === 'cloud-offline' ? 'Çevrimdışı' : sync === 'loading' ? 'Bağlanıyor' : 'Bu cihazda'}
+            {sync === 'cloud' ? 'Kaydediliyor' : sync === 'cloud-offline' ? 'Çevrimdışı' : sync === 'loading' ? 'Bağlanıyor' : sync === 'needs-login' ? 'Giriş yok' : 'Bu cihazda'}
           </span>
           <button onClick={() => setSettingsOpen(true)} aria-label="Ayarlar" className="rounded-full p-2.5 text-muted hover:bg-surface-2 hover:text-ink">
             <Gear size={22} />
           </button>
         </div>
       </div>
+
+      {sync === 'needs-login' && (
+        <div className="mb-4 md:mb-6">
+          <SyncLogin />
+        </div>
+      )}
 
       <div className="grid gap-4 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-6">
         <div className="flex flex-col gap-4 md:gap-6">
